@@ -22,6 +22,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The PPU's picture and its drawing switch, in memory no savestate holds (nesPpu.hpp, xbuf) */
+namespace
+{
+	ECL_INVISIBLE int16_t g_ppuPicture[256 * 240];
+	ECL_INVISIBLE bool g_ppuDraws = true;
+}
+#define NESHAWK_HOST_PICTURE g_ppuPicture
+#define NESHAWK_HOST_RENDER_ENABLED g_ppuDraws
 #include <nes.hpp>
 
 #include "nesPalettes.hpp"
@@ -38,16 +46,21 @@ namespace
 	constexpr int MaxSamplesPerFrame = 2048;
 
 	nesHawk::NES *g_nes = nullptr;
-	uint32_t g_video[FbWidth * FbHeight];
+
+	/* What the host reads after a frame - the picture, the sound and its sample count - is
+	 * output only, so it is in memory no savestate holds. In a state, the picture would be the
+	 * last one drawn, which after a Turbo seek is an older frame's, and the sound would depend on
+	 * the resampler's history, which is not in the state either: the state would not be the bytes
+	 * of one stored on the same frame played drawn from power-on (2026-12-11). */
+	ECL_INVISIBLE uint32_t g_video[FbWidth * FbHeight];
+	ECL_INVISIBLE int16_t g_audio[MaxSamplesPerFrame];
+	ECL_INVISIBLE int g_audioSamples = 0;
 
 	/* Turbo. The host sets this to 0 when nobody is going to look at the frame,
 	 * and the PPU stops writing pixels. It is host policy rather than machine
-	 * state, so it lives outside the savestate; the PPU's own copy of it is
-	 * inside the savestate, which is why FrameAdvance re-asserts it from here
-	 * every frame rather than trusting what a loaded state left behind. */
+	 * state, so it lives outside the savestate, and so does the PPU's own switch
+	 * (g_ppuDraws above), which FrameAdvance sets from this every frame. */
 	ECL_INVISIBLE int g_render = 1;
-	int16_t g_audio[MaxSamplesPerFrame];
-	int g_audioSamples = 0;
 
 	/* The resampler is not machine state - it is a filter over the machine's output - so it lives in
 	 * invisible memory like the rest of the non-state scratch, and savestates neither carry it nor

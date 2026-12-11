@@ -282,6 +282,7 @@ and the package. It needs no display. The default is 600 frames over `waterbox/r
 | leg | what it proves |
 |---|---|
 | `<rom>:frontend` | after the frames, with nothing pressed, the work RAM is identical to the native reference run (`run-native --blank`) |
+| `<rom>:turbo-states` | Chimera's turbo states check (`chimera-run --check-turbo-states`) on a movie of the same frames that presses Start once: a state stored halfway and at the end after playing without drawing, as a Turbo seek plays, is the same bytes as one stored after playing drawn |
 | `<rom>:settings:wram` | a string sync setting (`initialWRamStatePattern`) reaches the guest: the RAM at frame 1 changes |
 | `<rom>:keybinds` | with fresh settings, the machine's bindings (read with `dump-controls.lua`) are the ones in `default_keybinds.json` |
 | `<rom>:settings:region` | `region` set to `pal` reaches the guest: the picture differs from NTSC |

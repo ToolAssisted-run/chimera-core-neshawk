@@ -103,7 +103,7 @@ class PPU
     // C# 'new' zero-fills; match it for every member array
     memset(OAM, 0, sizeof(OAM));
     memset(bgdata, 0, sizeof(bgdata));
-    memset(xbuf, 0, sizeof(xbuf));
+    memset(xbuf, 0, 256 * 240 * sizeof(int16_t));
     memset(t_oam, 0, sizeof(t_oam));
 
     //power-up palette verified by blargg's power_up_palette test.
@@ -747,7 +747,19 @@ class PPU
 
   BGDataRecord bgdata[34];
 
-  int16_t xbuf[256 * 240];
+  // The picture (xbuf) and the drawing switch (render_enabled, below) are output and the host's
+  // choice, not the machine. pipeline() writes every pixel of xbuf again on each frame drawn, and
+  // only the host reads it. A host can keep both in memory of its own, out of its savestates, by
+  // defining NESHAWK_HOST_PICTURE and NESHAWK_HOST_RENDER_ENABLED to name them (the waterbox build
+  // does: in a state they would hold an older frame's picture and the switch off after frames run
+  // undrawn, and the state would not be the bytes of one stored after the same frames drawn). By
+  // default the PPU holds them.
+#ifdef NESHAWK_HOST_PICTURE
+  int16_t *const xbuf = NESHAWK_HOST_PICTURE;
+#else
+  int16_t xbufOwn[256 * 240];
+  int16_t *const xbuf = xbufOwn;
+#endif
 
   // values here are used in sprite evaluation
   int spr_true_count = 0;
@@ -799,7 +811,11 @@ class PPU
   // elsewhere (nes.hpp, from the sprite pattern and the raster position), so a
   // frame with this off is the same machine with no picture. It is the runtime
   // twin of NESHAWK_HEADLESS, which is the same claim made at compile time.
+#ifdef NESHAWK_HOST_RENDER_ENABLED
+  bool &render_enabled = NESHAWK_HOST_RENDER_ENABLED;
+#else
   bool render_enabled = true;
+#endif
 
   void pipeline(int pixelcolor, int row_check)
   {

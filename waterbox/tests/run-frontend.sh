@@ -121,6 +121,21 @@ for rom in "${roms[@]}"; do
 		report "$name:frontend" FAIL "RAM differs (native $nat, frontend $got)"
 	fi
 
+	# --- a state stored after frames run undrawn, as a Turbo seek runs them, must be the same bytes
+	# as one stored after them drawn (Chimera's docs/gates.md). The movie presses Start once, so
+	# the picture changes. ---
+	tdir="$work/project.$name.turbo"
+	rm -rf "$tdir" && mkdir -p "$tdir" && cp "$rom" "$tdir/"
+	{ printf '[Input]\nLogKey:##P1 A|P1 B|P1 Select|P1 Start|P1 Up|P1 Down|P1 Left|P1 Right|\n'
+		for ((f = 1; f <= frames; f++)); do [ "$f" -eq 100 ] && echo '||...S....|' || echo '||........|'; done
+		echo '[/Input]'; } > "$tdir/movie.txt"
+	if "$crun" --new-project "$tdir/p.chimeraProject" "$package" "$tdir/$(basename "$rom")" "$tdir/movie.txt" > "$tdir/make.log" 2>&1 \
+		&& "$crun" --project "$tdir/p.chimeraProject" "$package" --check-turbo-states "$((frames / 2)),$frames" > "$tdir/check.log" 2>&1; then
+		report "$name:turbo-states" PASS "frames $((frames / 2)) and $frames: a state stored undrawn is the one stored drawn"
+	else
+		report "$name:turbo-states" FAIL "$( (grep -m1 '^turbo-states  *0x' "$tdir/check.log" || cat "$tdir/make.log" "$tdir/check.log") 2>/dev/null | head -1 | cut -c1-160)"
+	fi
+
 	# --- sync settings must reach the guest ---
 	# A string setting: the power-on fill IS the RAM's first content, so one frame in the dump has to
 	# differ. It runs at frame 1 because by frame 600 the game has overwritten every byte.
